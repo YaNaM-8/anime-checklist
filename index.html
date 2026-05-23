@@ -1,0 +1,832 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Anime Checklist</title>
+<style>
+  :root {
+    --bg: #0f0f14;
+    --surface: #1a1a24;
+    --surface2: #222231;
+    --border: #2a2a3a;
+    --text: #e0e0e8;
+    --text2: #9090a8;
+    --accent: #7c6ff7;
+    --accent2: #5b4fd6;
+    --green: #4caf88;
+    --red: #e0556a;
+    --radius: 10px;
+    --shadow: 0 2px 12px rgba(0,0,0,.3);
+  }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ── Header ── */
+  .header {
+    position: sticky; top: 0; z-index: 100;
+    background: var(--bg);
+    border-bottom: 1px solid var(--border);
+    padding: 0 20px;
+  }
+  .header h1 {
+    font-size: 22px; font-weight: 700;
+    padding: 16px 0 12px; text-align: center;
+    background: linear-gradient(135deg, var(--accent), #c084fc);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  }
+  .tabs { display: flex; gap: 0; justify-content: center; }
+  .tab-btn {
+    flex: 1; max-width: 160px;
+    padding: 10px 20px;
+    border: none; background: none;
+    color: var(--text2); font-size: 15px; font-weight: 500;
+    cursor: pointer;
+    border-bottom: 2px solid transparent;
+    transition: all .2s;
+  }
+  .tab-btn.active { color: var(--accent); border-bottom-color: var(--accent); }
+  .tab-btn:hover { color: var(--text); }
+
+  /* ── Main ── */
+  .main { max-width: 680px; margin: 0 auto; padding: 20px; }
+  .tab-content { display: none; }
+  .tab-content.active { display: block; }
+
+  /* ── Search ── */
+  .search-box {
+    position: relative; margin-bottom: 16px;
+  }
+  .search-box input {
+    width: 100%; padding: 12px 44px; text-align: center;
+    border: 1px solid var(--border); border-radius: var(--radius);
+    background: var(--surface); color: var(--text);
+    font-size: 15px; outline: none;
+    transition: border-color .2s;
+  }
+  .search-box input:focus { border-color: var(--accent); }
+  .search-box .icon {
+    position: absolute; right: 14px; top: 50%; transform: translateY(-50%);
+    color: var(--text2); font-size: 18px; pointer-events: none;
+  }
+  .search-status { font-size: 13px; color: var(--text2); padding: 0 4px 8px; min-height: 20px; text-align: center; }
+
+  /* ── Result cards ── */
+  .card-list { display: flex; flex-direction: column; gap: 8px; }
+  .card {
+    display: flex; align-items: center; gap: 12px;
+    padding: 12px; border-radius: var(--radius);
+    background: var(--surface); border: 1px solid var(--border);
+    cursor: pointer; transition: all .15s;
+  }
+  .card:hover { border-color: var(--accent); background: var(--surface2); }
+  .card.watched { opacity: .45; }
+  .card.watched .card-title { text-decoration: line-through; }
+  .card-img {
+    width: 48px; height: 64px; border-radius: 6px;
+    object-fit: cover; background: var(--surface2);
+    flex-shrink: 0;
+  }
+  .card-info { flex: 1; min-width: 0; text-align: center; }
+  .card-title { font-size: 15px; font-weight: 600; line-height: 1.3; }
+  .card-sub { font-size: 12px; color: var(--text2); margin-top: 3px; text-align: center; }
+  .card-meta { font-size: 11px; color: var(--accent); margin-top: 2px; text-align: center; }
+  .card-badge {
+    font-size: 11px; padding: 3px 8px; border-radius: 20px;
+    background: var(--green); color: #fff; white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  /* ── Action buttons (watched tab) ── */
+  .card-actions { display: flex; gap: 6px; flex-shrink: 0; }
+  .btn-icon {
+    width: 34px; height: 34px; border-radius: 8px;
+    border: 1px solid var(--border); background: var(--surface2);
+    color: var(--text2); font-size: 15px; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    transition: all .15s;
+  }
+  .btn-icon:hover { border-color: var(--accent); color: var(--text); }
+  .btn-icon.danger:hover { border-color: var(--red); color: var(--red); }
+
+  /* ── Sticky year headers ── */
+  .year-header {
+    position: sticky; top: 105px; z-index: 10;
+    padding: 8px 12px; margin: 8px -4px; text-align: center;
+    font-size: 13px; font-weight: 700; color: var(--accent);
+    background: color-mix(in srgb, var(--bg) 92%, transparent);
+    backdrop-filter: blur(6px);
+    border-radius: 6px; letter-spacing: .5px;
+  }
+
+  /* ── Alphabet nav ── */
+  .alpha-nav {
+    position: fixed; right: 6px; top: 50%; transform: translateY(-50%);
+    display: flex; flex-direction: column; gap: 1px; z-index: 50;
+  }
+  .alpha-nav button {
+    width: 26px; height: 20px; border: none; background: none;
+    color: var(--text2); font-size: 10px; font-weight: 600;
+    cursor: pointer; border-radius: 3px; transition: all .15s;
+  }
+  .alpha-nav button:hover { color: var(--accent); background: var(--surface2); }
+
+  /* ── Modal ── */
+  .overlay {
+    position: fixed; inset: 0; z-index: 200;
+    background: rgba(0,0,0,.55);
+    display: flex; align-items: center; justify-content: center;
+    animation: fadeIn .15s;
+  }
+  @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+  .modal {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 14px; padding: 28px 24px 20px;
+    width: 90%; max-width: 380px;
+    box-shadow: var(--shadow);
+    animation: scaleIn .18s;
+  }
+  @keyframes scaleIn { from { transform: scale(.94); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  .modal h3 { font-size: 17px; margin-bottom: 6px; text-align: center; }
+  .modal .sub { font-size: 13px; color: var(--text2); margin-bottom: 18px; text-align: center; }
+  .date-row { display: flex; gap: 6px; margin-bottom: 20px; align-items: center; justify-content: center; }
+  .date-row input {
+    width: 60px; flex: 0 0 auto; padding: 10px 4px; text-align: center;
+    border: 1px solid var(--border); border-radius: var(--radius);
+    background: var(--surface2); color: var(--text);
+    font-size: 16px; font-weight: 600; outline: none;
+    transition: border-color .2s;
+  }
+  .date-row input:focus { border-color: var(--accent); }
+  .date-row span { font-size: 18px; color: var(--text2); align-self: center; }
+  .modal-actions { display: flex; gap: 10px; }
+  .btn {
+    flex: 1; padding: 10px; border-radius: var(--radius);
+    border: none; font-size: 14px; font-weight: 600; cursor: pointer;
+    transition: all .15s;
+  }
+  .btn-primary { background: var(--accent); color: #fff; }
+  .btn-primary:hover { background: var(--accent2); }
+  .btn-ghost { background: transparent; color: var(--text2); border: 1px solid var(--border); }
+  .btn-ghost:hover { color: var(--text); border-color: var(--text2); }
+
+  /* ── Footer tools ── */
+  .footer-tools {
+    display: flex; gap: 6px; justify-content: center; align-items: center;
+    padding: 24px 20px 32px; max-width: 680px; margin: 0 auto;
+  }
+  .footer-btn {
+    background: none; border: none; color: var(--text2);
+    font-size: 12px; cursor: pointer; padding: 4px 6px;
+    transition: color .15s;
+  }
+  .footer-btn:hover { color: var(--text); }
+  .footer-divider { color: var(--border); font-size: 12px; }
+  .empty-state {
+    text-align: center; padding: 60px 20px; color: var(--text2);
+  }
+  .empty-state .icon { font-size: 48px; margin-bottom: 12px; opacity: .5; }
+  .empty-state p { font-size: 14px; }
+
+  /* ── Sort toggle ── */
+  .sort-row {
+    display: flex; gap: 8px; margin-bottom: 14px; align-items: center; justify-content: center;
+  }
+  .sort-row span { font-size: 13px; color: var(--text2); }
+  .sort-chip {
+    padding: 5px 12px; border-radius: 20px; border: 1px solid var(--border);
+    background: var(--surface); color: var(--text2); font-size: 12px;
+    cursor: pointer; transition: all .15s;
+  }
+  .sort-chip.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+  /* ── Toast ── */
+  .toast {
+    position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%);
+    background: var(--surface2); color: var(--text);
+    padding: 10px 22px; border-radius: 20px; font-size: 13px;
+    border: 1px solid var(--border); z-index: 300;
+    animation: toastIn .25s;
+  }
+  @keyframes toastIn { from { opacity: 0; transform: translateX(-50%) translateY(10px); } }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>Anime Checklist</h1>
+  <div class="tabs">
+    <button class="tab-btn active" data-tab="discover">发现番剧</button>
+    <button class="tab-btn" data-tab="watched">动漫已观</button>
+  </div>
+</div>
+
+<div class="main">
+  <!-- Discover Tab -->
+  <div class="tab-content active" id="tab-discover">
+    <div class="search-box">
+      <input type="text" id="discover-search" placeholder="输入番剧名称搜索，如「进击的巨人」…" autocomplete="off">
+      <span class="icon">🔍</span>
+    </div>
+    <div class="search-status" id="search-status"></div>
+    <div class="card-list" id="discover-list"></div>
+  </div>
+
+  <!-- Watched Tab -->
+  <div class="tab-content" id="tab-watched">
+    <div class="search-box">
+      <input type="text" id="watched-search" placeholder="本地搜索已观番剧…" autocomplete="off">
+      <span class="icon">🔍</span>
+    </div>
+    <div class="sort-row">
+      <span>排序:</span>
+      <button class="sort-chip active" data-sort="year">📅 年份</button>
+      <button class="sort-chip" data-sort="alpha">🔤 A-Z 拼音</button>
+    </div>
+    <div class="card-list" id="watched-list"></div>
+    <div class="empty-state" id="empty-state">
+      <div class="icon">📺</div>
+      <p>还没有记录，去「发现番剧」添加吧</p>
+    </div>
+    <div class="alpha-nav" id="alpha-nav" style="display:none"></div>
+  </div>
+</div>
+
+<div class="footer-tools">
+  <button class="footer-btn" id="btn-export">导出备份</button>
+  <span class="footer-divider">·</span>
+  <button class="footer-btn" id="btn-import">导入恢复</button>
+  <input type="file" id="import-file" accept=".json" style="display:none">
+</div>
+
+<!-- Modal container -->
+<div id="modal-root"></div>
+<!-- Toast container -->
+<div id="toast-root"></div>
+
+<script>
+// ═══════════════════════════════════════
+//  DATA LAYER
+// ═══════════════════════════════════════
+const STORAGE_KEY = 'anime_checklist_records';
+
+function loadRecords() {
+  try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]'); }
+  catch { return []; }
+}
+function saveRecords(records) {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+}
+function findRecord(id) {
+  return loadRecords().find(r => r.id === id);
+}
+function upsertRecord(record) {
+  const records = loadRecords();
+  const idx = records.findIndex(r => r.id === record.id);
+  if (idx >= 0) records[idx] = record;
+  else records.push(record);
+  saveRecords(records);
+}
+function deleteRecord(id) {
+  const records = loadRecords().filter(r => r.id !== id);
+  saveRecords(records);
+}
+
+// ═══════════════════════════════════════
+//  API LAYER (Bangumi)
+// ═══════════════════════════════════════
+const BGM_MIRRORS = [
+  'https://api.bgm.tv',
+  'https://bangumi.org.cn',
+];
+
+async function searchBangumi(keyword) {
+  let lastError = null;
+
+  for (const base of BGM_MIRRORS) {
+    // Try v0 API first
+    try {
+      const url = `${base}/v0/search/subjects?keyword=${encodeURIComponent(keyword)}&limit=12&type=2`;
+      const resp = await fetchWithTimeout(url, 8000);
+      if (resp.ok) {
+        const json = await resp.json();
+        if (json.data?.length) return mapResults(json.data);
+      }
+    } catch (e) { lastError = e; }
+
+    // Fallback: old API
+    try {
+      const url = `${base}/search/subject/${encodeURIComponent(keyword)}?responseGroup=small&max_results=12`;
+      const resp = await fetchWithTimeout(url, 8000);
+      if (resp.ok) {
+        const json = await resp.json();
+        const list = json.list || [];
+        if (list.length) return list.map(item => ({
+          id: item.id,
+          name_cn: item.name_cn || item.name,
+          name: item.name,
+          image: item.images?.common || item.images?.medium || '',
+          summary: '',
+        }));
+      }
+    } catch (e) { lastError = e; }
+  }
+
+  // If all mirrors failed, try CORS proxy as last resort
+  try {
+    const url = `https://api.bgm.tv/v0/search/subjects?keyword=${encodeURIComponent(keyword)}&limit=12&type=2`;
+    const proxyUrl = `https://corsproxy.io/?${encodeURIComponent(url)}`;
+    const resp = await fetchWithTimeout(proxyUrl, 10000);
+    if (resp.ok) {
+      const json = await resp.json();
+      if (json.data?.length) return mapResults(json.data);
+    }
+  } catch (e) { lastError = e; }
+
+  throw lastError || new Error('所有 API 端点均无法访问');
+}
+
+function mapResults(items) {
+  return items.map(item => ({
+    id: item.id,
+    name_cn: item.name_cn || item.name,
+    name: item.name,
+    image: item.images?.common || item.images?.medium || '',
+    summary: item.summary || '',
+  }));
+}
+
+async function fetchWithTimeout(url, ms) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), ms);
+  try {
+    return await fetch(url, { signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// ═══════════════════════════════════════
+//  MODAL
+// ═══════════════════════════════════════
+function showModal(anime, existingDate) {
+  const root = document.getElementById('modal-root');
+  const today = new Date();
+  const d = existingDate ? new Date(existingDate) : today;
+  const y = String(d.getFullYear());
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+
+  root.innerHTML = `
+    <div class="overlay" id="modal-overlay">
+      <div class="modal">
+        <h3>${existingDate ? '修改观看日期' : '记录观看日期'}</h3>
+        <div class="sub">${anime.name_cn} ${anime.name_cn !== anime.name ? ' / ' + anime.name : ''}</div>
+        <div class="date-row">
+          <input type="text" id="in-y" value="${y}" maxlength="4" placeholder="YYYY" inputmode="numeric">
+          <span>/</span>
+          <input type="text" id="in-m" value="${m}" maxlength="2" placeholder="MM" inputmode="numeric">
+          <span>/</span>
+          <input type="text" id="in-d" value="${day}" maxlength="2" placeholder="DD" inputmode="numeric">
+        </div>
+        <div class="modal-actions">
+          <button class="btn btn-ghost" id="modal-cancel">取消</button>
+          <button class="btn btn-primary" id="modal-confirm">确认记录</button>
+        </div>
+      </div>
+    </div>
+  `;
+
+  // Auto-focus & auto-advance
+  const iY = root.querySelector('#in-y');
+  const iM = root.querySelector('#in-m');
+  const iD = root.querySelector('#in-d');
+
+  setupDateInput(iY, iM, 4);
+  setupDateInput(iM, iD, 2);
+  setupDateInput(iD, null, 2);
+
+  iY.focus();
+  iY.setSelectionRange(y.length, y.length);
+
+  root.querySelector('#modal-cancel').onclick = closeModal;
+  root.querySelector('#modal-overlay').addEventListener('click', e => {
+    if (e.target.id === 'modal-overlay') closeModal();
+  });
+  root.querySelector('#modal-confirm').onclick = () => {
+    const yy = parseInt(iY.value, 10);
+    const mm = parseInt(iM.value, 10);
+    const dd = parseInt(iD.value, 10);
+    if (!yy || !mm || !dd || mm > 12 || dd > 31) {
+      toast('请输入有效的日期');
+      return;
+    }
+    const dateStr = `${String(yy).padStart(4,'0')}-${String(mm).padStart(2,'0')}-${String(dd).padStart(2,'0')}`;
+    upsertRecord({
+      id: anime.id,
+      name_cn: anime.name_cn,
+      name: anime.name,
+      image: anime.image,
+      watchDate: dateStr,
+      timestamp: Date.now(),
+    });
+    closeModal();
+    renderWatched();
+    renderDiscover(); // refresh status linkage
+    toast(existingDate ? '观看日期已更新' : '已添加到已观列表');
+  };
+
+  document.addEventListener('keydown', onModalEsc);
+}
+
+function setupDateInput(input, next, maxLen) {
+  input.addEventListener('input', () => {
+    input.value = input.value.replace(/\D/g, '');
+    if (input.value.length >= maxLen) {
+      input.value = input.value.slice(0, maxLen);
+      if (next) next.focus();
+    }
+  });
+  input.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && next) { e.preventDefault(); next.focus(); }
+  });
+}
+
+function closeModal() {
+  document.getElementById('modal-root').innerHTML = '';
+  document.removeEventListener('keydown', onModalEsc);
+}
+function onModalEsc(e) {
+  if (e.key === 'Escape') closeModal();
+}
+
+// ═══════════════════════════════════════
+//  TOAST
+// ═══════════════════════════════════════
+function toast(msg) {
+  const root = document.getElementById('toast-root');
+  const el = document.createElement('div');
+  el.className = 'toast';
+  el.textContent = msg;
+  root.appendChild(el);
+  setTimeout(() => { el.remove(); }, 2200);
+}
+
+// ═══════════════════════════════════════
+//  DISCOVER TAB
+// ═══════════════════════════════════════
+let discoverData = [];
+let discoverLoading = false;
+
+function renderDiscover() {
+  const list = document.getElementById('discover-list');
+  const records = loadRecords();
+  const watchedIds = new Set(records.map(r => r.id));
+
+  if (!discoverData.length) {
+    list.innerHTML = '';
+    return;
+  }
+
+  list.innerHTML = discoverData.map(a => {
+    const isWatched = watchedIds.has(a.id);
+    const record = records.find(r => r.id === a.id);
+    return `
+      <div class="card ${isWatched ? 'watched' : ''}" data-id="${a.id}">
+        <img class="card-img" src="${a.image || ''}" alt="" loading="lazy"
+             onerror="this.style.display='none'">
+        <div class="card-info">
+          <div class="card-title">${esc(a.name_cn)}</div>
+          <div class="card-sub">${a.name_cn !== a.name ? esc(a.name) : ''}</div>
+          ${isWatched && record ? `<div class="card-meta">已观于 ${record.watchDate}</div>` : ''}
+        </div>
+        ${isWatched ? '<span class="card-badge">✓ 已观</span>' : ''}
+      </div>
+    `;
+  }).join('');
+
+  list.querySelectorAll('.card').forEach(card => {
+    card.addEventListener('click', () => {
+      const id = parseInt(card.dataset.id, 10);
+      const anime = discoverData.find(a => a.id === id);
+      if (!anime) return;
+      const existing = findRecord(id);
+      showModal(anime, existing?.watchDate || null);
+    });
+  });
+}
+
+let debounceTimer = null;
+document.getElementById('discover-search').addEventListener('input', function() {
+  clearTimeout(debounceTimer);
+  const kw = this.value.trim();
+  if (!kw) {
+    discoverData = [];
+    renderDiscover();
+    document.getElementById('search-status').textContent = '';
+    return;
+  }
+  document.getElementById('search-status').textContent = '搜索中…';
+  debounceTimer = setTimeout(async () => {
+    try {
+      discoverData = await searchBangumi(kw);
+      renderDiscover();
+      document.getElementById('search-status').textContent =
+        discoverData.length ? `找到 ${discoverData.length} 个结果` : '未找到相关番剧';
+    } catch (e) {
+      discoverData = [];
+      renderDiscover();
+      const msg = e.name === 'AbortError' ? '请求超时，请检查网络连接'
+        : e.message?.includes('Failed to fetch') ? '网络不通：无法访问 Bangumi API，可能需要 VPN'
+        : e.message || '搜索失败';
+      document.getElementById('search-status').textContent = msg;
+    }
+  }, 500);
+});
+
+// ═══════════════════════════════════════
+//  WATCHED TAB
+// ═══════════════════════════════════════
+let currentSort = 'year';
+let pinyinReady = false;
+
+// Lazy-load pinyin-pro
+function ensurePinyin() {
+  if (pinyinReady) return Promise.resolve();
+  if (window._pinyinLoading) return window._pinyinLoading;
+  window._pinyinLoading = new Promise((resolve, reject) => {
+    const s = document.createElement('script');
+    s.src = 'https://unpkg.com/pinyin-pro@3.25.0/dist/index.js';
+    s.onload = () => { pinyinReady = true; resolve(); };
+    s.onerror = reject;
+    document.head.appendChild(s);
+  });
+  return window._pinyinLoading;
+}
+
+function getPinyin(text) {
+  if (!pinyinReady || !window.pinyinPro) return '#';
+  try {
+    return window.pinyinPro.pinyin(text, { toneType: 'none', type: 'array' })[0]?.charAt(0).toUpperCase() || '#';
+  } catch { return '#'; }
+}
+
+function renderWatched(filterText) {
+  const list = document.getElementById('watched-list');
+  const empty = document.getElementById('empty-state');
+  const alphaNav = document.getElementById('alpha-nav');
+  let records = loadRecords();
+
+  if (!records.length) {
+    list.innerHTML = '';
+    empty.style.display = 'block';
+    alphaNav.style.display = 'none';
+    return;
+  }
+  empty.style.display = 'none';
+
+  // Filter
+  const ft = (filterText || '').trim().toLowerCase();
+  if (ft) {
+    records = records.filter(r =>
+      r.name_cn.toLowerCase().includes(ft) || r.name.toLowerCase().includes(ft)
+    );
+  }
+
+  if (!records.length) {
+    list.innerHTML = '<div class="empty-state"><p>没有匹配的记录</p></div>';
+    alphaNav.style.display = 'none';
+    return;
+  }
+
+  if (currentSort === 'year') {
+    renderYearSort(records);
+    alphaNav.style.display = 'none';
+  } else {
+    renderAlphaSort(records);
+  }
+}
+
+function renderYearSort(records) {
+  const list = document.getElementById('watched-list');
+  // Sort by date desc
+  const sorted = [...records].sort((a, b) => b.watchDate.localeCompare(a.watchDate));
+  const groups = {};
+  sorted.forEach(r => {
+    const year = r.watchDate.slice(0, 4);
+    if (!groups[year]) groups[year] = [];
+    groups[year].push(r);
+  });
+
+  let html = '';
+  for (const [year, items] of Object.entries(groups).sort((a, b) => b[0].localeCompare(a[0]))) {
+    html += `<div class="year-header">${year}年</div>`;
+    html += items.map(r => watchedCard(r)).join('');
+  }
+  list.innerHTML = html;
+  bindCardActions();
+}
+
+function renderAlphaSort(records) {
+  const list = document.getElementById('watched-list');
+  const alphaNav = document.getElementById('alpha-nav');
+
+  // Compute pinyin
+  const withPinyin = records.map(r => {
+    const raw = r.name_cn || r.name;
+    const py = getPinyin(raw);
+    const letter = /^[A-Z]/i.test(py) ? py.toUpperCase() : '#';
+    return { ...r, letter };
+  });
+
+  withPinyin.sort((a, b) => {
+    if (a.letter === '#') return 1;
+    if (b.letter === '#') return -1;
+    return a.letter.localeCompare(b.letter);
+  });
+
+  const groups = {};
+  withPinyin.forEach(r => {
+    if (!groups[r.letter]) groups[r.letter] = [];
+    groups[r.letter].push(r);
+  });
+
+  const allLetters = Object.keys(groups).sort((a, b) => {
+    if (a === '#') return 1;
+    if (b === '#') return -1;
+    return a.localeCompare(b);
+  });
+
+  let html = '';
+  for (const letter of allLetters) {
+    html += `<div class="year-header" id="alpha-${letter}">${letter}</div>`;
+    html += groups[letter].map(r => watchedCard(r)).join('');
+  }
+  list.innerHTML = html;
+
+  // Alpha nav
+  alphaNav.style.display = 'flex';
+  alphaNav.innerHTML = allLetters.map(l =>
+    `<button data-target="alpha-${l}">${l}</button>`
+  ).join('');
+  alphaNav.querySelectorAll('button').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const el = document.getElementById(btn.dataset.target);
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  });
+
+  bindCardActions();
+}
+
+function watchedCard(r) {
+  return `
+    <div class="card" data-id="${r.id}">
+      <img class="card-img" src="${r.image || ''}" alt="" loading="lazy"
+           onerror="this.style.display='none'">
+      <div class="card-info">
+        <div class="card-title">${esc(r.name_cn)}</div>
+        <div class="card-sub">${r.name_cn !== r.name ? esc(r.name) : ''}</div>
+        <div class="card-meta">观看于 ${r.watchDate}</div>
+      </div>
+      <div class="card-actions">
+        <button class="btn-icon edit-btn" data-id="${r.id}" title="修改">✎</button>
+        <button class="btn-icon danger remove-btn" data-id="${r.id}" title="移除">✕</button>
+      </div>
+    </div>
+  `;
+}
+
+function bindCardActions() {
+  document.querySelectorAll('#watched-list .edit-btn').forEach(btn => {
+    btn.addEventListener('click', e => {
+      e.stopPropagation();
+      const id = parseInt(btn.dataset.id, 10);
+      const record = findRecord(id);
+      if (record) showModal(record, record.watchDate);
+    });
+  });
+  document.querySelectorAll('#watched-list .remove-btn').forEach(btn => {
+    btn.addEventListener('click', e => {
+      e.stopPropagation();
+      const id = parseInt(btn.dataset.id, 10);
+      const record = findRecord(id);
+      if (!record) return;
+      if (window.confirm(`确定要删除「${record.name_cn}」的观看记录吗？\n此操作不可撤销。`)) {
+        deleteRecord(id);
+        renderWatched(document.getElementById('watched-search').value);
+        renderDiscover();
+        toast('已删除记录');
+      }
+    });
+  });
+}
+
+// Local search
+document.getElementById('watched-search').addEventListener('input', function() {
+  renderWatched(this.value);
+});
+
+// Sort toggle
+document.querySelectorAll('.sort-chip').forEach(chip => {
+  chip.addEventListener('click', async function() {
+    document.querySelectorAll('.sort-chip').forEach(c => c.classList.remove('active'));
+    this.classList.add('active');
+    currentSort = this.dataset.sort;
+    if (currentSort === 'alpha') {
+      try {
+        await ensurePinyin();
+      } catch {
+        toast('拼音库加载失败，请检查网络');
+        currentSort = 'year';
+        document.querySelector('[data-sort="year"]').classList.add('active');
+        this.classList.remove('active');
+      }
+    }
+    renderWatched(document.getElementById('watched-search').value);
+  });
+});
+
+// ═══════════════════════════════════════
+//  IMPORT / EXPORT
+// ═══════════════════════════════════════
+document.getElementById('btn-export').addEventListener('click', () => {
+  const records = loadRecords();
+  if (!records.length) { toast('没有数据可导出'); return; }
+  const blob = new Blob([JSON.stringify(records, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `anime-checklist-backup-${new Date().toISOString().slice(0,10)}.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+  toast('备份已导出');
+});
+
+document.getElementById('btn-import').addEventListener('click', () => {
+  document.getElementById('import-file').click();
+});
+
+document.getElementById('import-file').addEventListener('change', function() {
+  const file = this.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const data = JSON.parse(reader.result);
+      if (!Array.isArray(data)) throw new Error('格式错误');
+      const merged = [...loadRecords()];
+      data.forEach(r => {
+        const idx = merged.findIndex(m => m.id === r.id);
+        if (idx >= 0) merged[idx] = r;
+        else merged.push(r);
+      });
+      saveRecords(merged);
+      renderWatched();
+      renderDiscover();
+      toast(`成功导入 ${data.length} 条记录`);
+    } catch {
+      toast('文件格式错误，导入失败');
+    }
+  };
+  reader.readAsText(file);
+  this.value = '';
+});
+
+// ═══════════════════════════════════════
+//  TAB SWITCHING
+// ═══════════════════════════════════════
+document.querySelectorAll('.tab-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+    btn.classList.add('active');
+    const tab = btn.dataset.tab;
+    document.getElementById(`tab-${tab}`).classList.add('active');
+    if (tab === 'watched') renderWatched();
+  });
+});
+
+// ═══════════════════════════════════════
+//  UTILS
+// ═══════════════════════════════════════
+function esc(s) {
+  const d = document.createElement('div');
+  d.textContent = s;
+  return d.innerHTML;
+}
+
+// ═══════════════════════════════════════
+//  INIT
+// ═══════════════════════════════════════
+renderDiscover();
+</script>
+
+</body>
+</html>

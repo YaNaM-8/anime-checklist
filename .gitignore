@@ -1,0 +1,17 @@
+# Android build artifacts
+android-project/.gradle/
+android-project/build/
+android-project/app/build/
+android-project/local.properties
+
+# APK output
+*.apk
+
+# IDE
+.idea/
+*.iml
+.vscode/
+
+# OS
+.DS_Store
+Thumbs.db
